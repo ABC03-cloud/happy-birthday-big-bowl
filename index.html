@@ -6613,7 +6613,7 @@
     <div id="xs"><div class="xs-st" id="xs-st">
         <div class="xs-bars" id="xs-bars"></div>
         <div class="xs-top"><span><button class="xs-btn xs-ui" id="xs-menu" style="margin:0 8px 0 0;display:none">☰ 目录</button><span id="xs-mo"></span></span><span><button class="xs-btn xs-ui" id="xs-snd">🔇</button><button class="xs-btn xs-ui" id="xs-x">✕</button></span></div>
-        <video class="xs-v" id="xs-v" playsinline webkit-playsinline x5-playsinline preload="auto"></video>
+        <video class="xs-v" id="xs-v" playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-orientation="portrait" preload="auto"></video>
         <img class="xs-ph" id="xs-ph" alt="">
         <div class="xs-mid" id="xs-mid"></div>
         <div class="xs-cap" id="xs-cap"></div>
@@ -6703,9 +6703,10 @@
         }
 
         // ---------- 回忆目录（同时也是可保存的海报）----------
-        var FU_PATH = 'M858 847 797 767H396L404 739H941C955 739 966 744 969 755C927 792 858 846 858 847ZM139 849 131 844C157 805 185 747 190 695C287 613 401 799 139 849ZM621 321V185H516V321ZM717 321H817V185H717ZM516 -53V-19H817V-81H835C871 -81 926 -59 927 -53V303C947 307 962 315 968 323L859 407L806 350H522L410 395V-88H426C471 -88 516 -64 516 -53ZM516 9V156H621V9ZM774 618V483H566V618ZM566 436V454H774V418H793C828 418 885 437 886 443V599C906 603 921 612 927 620L816 703L764 646H570L459 690V404H474C518 404 566 427 566 436ZM717 9V156H817V9ZM274 -50V379C294 340 313 295 318 254C392 189 476 334 274 415C320 469 357 526 384 581C408 583 420 585 429 595L326 694L263 634H38L47 605H266C224 475 127 320 15 215L24 206C73 233 120 267 164 304V-86H183C238 -86 274 -59 274 -50Z';
+        var FU_PATH = 'M577 856 569 851C596 819 622 764 623 717C721 640 828 830 577 856ZM676 554V478L602 542L552 489H518C527 515 535 541 542 568C564 569 576 578 579 591L459 620C461 633 462 648 461 665H833L814 552L824 547C860 572 911 615 940 644C960 645 970 648 978 656L881 749L826 693H458C455 710 450 729 444 749H428C430 711 400 664 376 646C350 629 333 601 346 571C360 539 408 537 430 558L440 569C425 451 397 333 361 249L375 241C395 262 414 285 432 311C445 282 455 248 456 218C477 198 500 196 517 205C482 91 419 -7 308 -79L316 -92C572 18 632 222 658 446L676 449V23C676 -41 691 -61 768 -61H833C948 -61 984 -42 984 -4C984 14 978 24 953 36L949 150H937C926 103 912 53 904 39C899 32 894 30 886 29C878 28 861 28 842 28H793C772 28 769 33 769 49V486H838V268C838 257 836 252 824 252C812 252 774 255 774 255V240C798 235 810 226 817 212C824 198 826 175 827 146C917 156 929 192 929 258V470C949 474 963 482 969 490L871 563L828 514H782L676 556ZM537 280C526 303 500 327 454 346C474 381 492 419 507 460H560C556 398 549 337 537 280ZM189 94V425H262V94ZM320 824 263 752H28L36 724H148C124 560 81 363 24 226L39 216C59 242 77 270 95 298V-50H112C159 -50 189 -27 189 -20V65H262V2H279C310 2 357 22 358 29V412C376 416 389 423 395 430L299 503L253 454H202L180 462C215 544 242 632 259 724H395C409 724 420 729 422 740C383 775 320 824 320 824Z';
+        var FU_BOX = [24, -92, 984, 856];   // 字形边界（xmin, ymin, xmax, ymax），用来自动居中放大
         var fuP = null, fuPng = null, fuPngOK = false;
-        // 画金色大福字，盖在 15 个宫格上面。想要自己的毛笔福字：放一张透明背景的 fu.png 在网页同一个文件夹即可
+        // 画金色大「碗」字，盖在 15 个宫格上面。想要自己的毛笔碗字：放一张透明背景的 wan.png 在网页同一个文件夹即可
         function drawGold(){
             var cv = $('xs-fuo'); if (!cv) return;
             var r = cv.parentNode.getBoundingClientRect(), W = Math.round(r.width) || 306, H = Math.round(r.height) || 308, D = Math.min(2, window.devicePixelRatio || 1);
@@ -6716,9 +6717,9 @@
                 c.drawImage(fuPng, (W - w) / 2, (H - h) / 2, w, h); return;
             }
             if (typeof Path2D !== 'function') return; fuP = fuP || new Path2D(FU_PATH);
-            var s = Math.min(W / 954, H / 937) * 1.03;
-            c.setTransform(D * s, 0, 0, -D * s, D * ((W - 954 * s) / 2 - 15 * s), D * ((H - 937 * s) / 2 + 849 * s));
-            var g = c.createLinearGradient(15, 849, 969, -88);
+            var bw = FU_BOX[2] - FU_BOX[0], bh = FU_BOX[3] - FU_BOX[1], s = Math.min(W / bw, H / bh);
+            c.setTransform(D * s, 0, 0, -D * s, D * ((W - bw * s) / 2 - FU_BOX[0] * s), D * ((H - bh * s) / 2 + FU_BOX[3] * s));
+            var g = c.createLinearGradient(FU_BOX[0], FU_BOX[3], FU_BOX[2], FU_BOX[1]);
             g.addColorStop(0, '#fff6bf'); g.addColorStop(.25, '#ffd84d'); g.addColorStop(.5, '#e9a920'); g.addColorStop(.75, '#ffe27a'); g.addColorStop(1, '#b97a10');
             c.fillStyle = c.strokeStyle = g; c.lineJoin = 'round'; c.lineWidth = 14;
             c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10 * D; c.shadowOffsetY = 3 * D;
@@ -6740,7 +6741,7 @@
                 if (el && el !== this) playOne(el.getAttribute('data-k'));
             };
             $('xs-pseq').onclick = playSeq; $('xs-psave').onclick = savePoster; $('xs-tofu').onclick = toFuture;
-            if (!fuPng) { fuPng = new Image(); fuPng.onload = function(){fuPngOK = true; if ($('xs-fuo')) drawGold()}; fuPng.src = 'fu.png'; }
+            if (!fuPng) { fuPng = new Image(); fuPng.onload = function(){fuPngOK = true; if ($('xs-fuo')) drawGold()}; fuPng.src = 'wan.png'; }
             drawGold();
         }
         function savePoster(){
@@ -6794,6 +6795,11 @@
         v.onerror = function(){
             if (!S[cur] || S[cur].t !== 'video') return; vErr = true; v.style.display = 'none';
             mid.innerHTML = '<div class="xs-err">⚠️ 视频没加载出来<br>请确认 <b>' + esc(S[cur].src) + '</b> 已上传，且是 H.264 的 MP4</div>';
+        };
+        v.onloadedmetadata = function(){
+            if (S[cur] && S[cur].t === 'video' && v.videoWidth === 0) {
+                mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>多半是 H.265 编码，请把 <b>' + esc(S[cur].src) + '</b> 转成 H.264 的 MP4 再上传</div>';
+            }
         };
         function tick(){
             var s = S[cur], pct;
