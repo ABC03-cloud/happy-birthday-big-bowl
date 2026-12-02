@@ -6037,6 +6037,7 @@
             v.ontimeupdate = function(){lastT = v.currentTime};
             v.onerror = function(){
                 var c = v.error ? v.error.code : 0;
+                if (!c || c === 1) return;                // 微信内置浏览器有时会误报 error（此时 v.error 为空），视频其实在正常播放：忽略
                 if ((c === 2 || c === 3) && retry < 3) {   // 网络中断 / 解码出错：重新加载，回到刚才的位置继续
                     retry++; v.src = src;
                     v.addEventListener('loadedmetadata', function f(){
@@ -6045,9 +6046,15 @@
                     });
                     return;
                 }
+                if (!v.paused && v.readyState >= 2) return;
                 showErr(src, c);
             };
-            v.onloadedmetadata = function(){if (v.videoWidth === 0) showErr(src, 3)};
+            v.onloadedmetadata = function(){
+                setTimeout(function(){
+                    var n = -1; try { if (v.getVideoPlaybackQuality) n = v.getVideoPlaybackQuality().totalVideoFrames; } catch (e) {}
+                    if (!v.paused && v.currentTime > 1 && v.videoWidth === 0 && n === 0) showErr(src, 3);
+                }, 2500);
+            };
             v.onended = end; scr.querySelector('.xhang').onclick = end;
             v.src = src; var p = v.play(); if (p && p.catch) p.catch(function(){v.controls = true});
         }
@@ -6811,7 +6818,7 @@
             try { v.pause(); } catch (e) {}
             v.style.display = ph.style.display = 'none'; mid.innerHTML = ''; cap.innerHTML = ''; $('xs-mo').innerText = s.month || '';
             if (s.t === 'video') {
-                markSeen(s.key); retry = 0; lastT = 0; recTok++; v.style.display = 'block'; v.muted = muted; v.poster = s.poster || ''; v.src = s.src; v.loop = false;
+                markSeen(s.key); retry = 0; lastT = 0; recTok++; v.style.display = 'block'; v.muted = muted; v.removeAttribute('poster'); v.src = s.src; v.loop = false;
                 playNow();
                 if (s.text) cap.innerText = s.text;
             }
@@ -6859,6 +6866,8 @@
         v.onerror = function(){
             var s = S[cur]; if (!s || s.t !== 'video' || !v.getAttribute('src')) return;
             var c = v.error ? v.error.code : 0;
+            // 微信内置浏览器有时会在视频正常播放时误报 error（此时 v.error 为空，代码是 0）：直接忽略，千万不能把视频藏起来
+            if (!c || c === 1) return;
             if ((c === 2 || c === 3) && retry < 3) {      // 网络中断 / 解码出错：重新加载，回到刚才的位置继续
                 retry++; var tok = recTok, at = lastT; loadingMsg(true); v.src = s.src;
                 v.addEventListener('loadedmetadata', function f(){
@@ -6867,15 +6876,18 @@
                 });
                 return;
             }
+            if (!v.paused && v.readyState >= 2) return;   // 还在正常播放，不算坏
             loadingMsg(false); v.style.display = 'none';
-            var why = {1: '播放被中止', 2: '网络中断，没能把视频加载完', 3: '这台手机解不了这段视频（解码失败）', 4: '找不到这个文件，或手机不支持它的格式'}[c] || '未知错误';
+            var why = {2: '网络中断，没能把视频加载完', 3: '这台手机解不了这段视频（解码失败）', 4: '找不到这个文件，或手机不支持它的格式'}[c] || '播放出错';
             mid.innerHTML = '<div class="xs-err">⚠️ ' + why + '<br>错误代码 ' + c + ' · 文件 <b>' + esc(s.src) + '</b></div><div><button class="xs-ui xs-link gold" id="xs-retry">🔄 重试</button><button class="xs-ui xs-link" id="xs-skip">跳过 ➜</button></div>';
             $('xs-retry').onclick = function(){show(cur)}; $('xs-skip').onclick = function(){show(cur + 1)};
         };
         v.onloadedmetadata = function(){
-            if (S[cur] && S[cur].t === 'video' && v.videoWidth === 0) {
-                mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>文件 <b>' + esc(S[cur].src) + '</b>，请按说明重新转成 H.264 再上传</div>';
-            }
+            var tok = recTok;     // 过 2.5 秒再看：确实在放、却一帧画面都没解出来，才提示
+            setTimeout(function(){
+                if (tok !== recTok || !S[cur] || S[cur].t !== 'video' || v.paused || v.currentTime < 1) return;
+                if (v.videoWidth === 0 && frameCount() === 0) mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>文件 <b>' + esc(S[cur].src) + '</b>，请按说明重新转成 H.264 再上传</div>';
+            }, 2500);
         };
         // ---------- 画面卡住自动恢复（声音在走、画面却不动）----------
         function frameCount(){
