@@ -2635,7 +2635,7 @@
                 card.dataset.index = i;
                 let media = '';
                 if (item.type === 'video') {
-                    media = `<video muted playsinline preload="metadata" src="${item.src}"></video>`;
+                    media = `<video muted playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" preload="metadata" src="${item.src}"></video>`;
                 } else {
                     media = `<div class="gallery-art">${item.icon}</div>`;
                 }
@@ -5982,7 +5982,7 @@
         function bgmResume(){var a = $('bgm-audio'); if (a && bgmWas) { try { a.play(); } catch (e) {} } bgmWas = false}
 
         // ---------- 铃声（合成《Jingle Bells》）+ 震动 ----------
-        var ac = null, ringT = null, vibT = null;
+        var ac = null, ringT = null, vibT = null, ringEl = null, ringOK = false, ringing = false;
         var TUNE = [[659,1],[659,1],[659,2],[659,1],[659,1],[659,2],[659,1],[784,1],[523,1.5],[587,.5],[659,4]];
         function playTune(){
             if (!ac) return; var t = ac.currentTime + .05;
@@ -5992,29 +5992,51 @@
                 o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + n[1] * .2); t += n[1] * .2;
             });
         }
-        function startRing(){
+        function startTune(){
             try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
             playTune(); ringT = setInterval(playTune, 5000);
+        }
+        function startRing(){
+            ringing = true;
+            if (!ringOK && !ringT) startTune();           // 铃声文件播不了时，退回到合成铃声
             function vib(){ try { navigator.vibrate && navigator.vibrate([500, 250, 500, 250, 500]); } catch (e) {} }
             vib(); vibT = setInterval(vib, 2800);
         }
         function stopRing(){
-            clearInterval(ringT); clearInterval(vibT);
+            ringing = false; clearInterval(ringT); ringT = null; clearInterval(vibT);
+            if (ringEl) { try { ringEl.pause(); ringEl.currentTime = 0; } catch (e) {} }
             try { navigator.vibrate && navigator.vibrate(0); } catch (e) {}
         }
 
         // ---------- 圣诞来电流程 ----------
         var scr = $('xscr'), ov = $('xcall');
-        function showErr(f){var d = document.createElement('div'); d.className = 'xerr'; d.innerHTML = '⚠️ 视频没加载出来：请确认 <b>' + f + '</b> 和网页放在同一文件夹（H.264 的 MP4）'; scr.appendChild(d)}
+        function showErr(f, c){
+            var why = {1: '播放被中止', 2: '网络中断', 3: '这台手机解不了这段视频', 4: '找不到文件或格式不支持'}[c] || '没加载出来';
+            var d = document.createElement('div'); d.className = 'xerr';
+            d.innerHTML = '⚠️ ' + why + (c ? '（错误代码 ' + c + '）' : '') + '<br>文件 <b>' + f + '</b> 请和网页放在同一文件夹，且是 H.264 的 MP4'; scr.appendChild(d);
+        }
         function closeCall(){
             stopRing(); ov.classList.remove('show'); scr.innerHTML = '';
             bgmResume();
         }
         function playStage(src, onDone){
-            scr.innerHTML = '<video class="xvid" playsinline webkit-playsinline preload="auto" autoplay></video><button class="xhang" title="挂断">📵</button>';
-            var v = scr.querySelector('video'), done = false;
+            scr.innerHTML = '<video class="xvid" playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-orientation="portrait" preload="auto"></video><button class="xhang" title="挂断">📵</button>';
+            var v = scr.querySelector('video'), done = false, retry = 0, lastT = 0;
             function end(){if (done) return; done = true; try { v.pause(); } catch (e) {} onDone()}
-            v.onerror = function(){showErr(src)};
+            v.ontimeupdate = function(){lastT = v.currentTime};
+            v.onerror = function(){
+                var c = v.error ? v.error.code : 0;
+                if ((c === 2 || c === 3) && retry < 3) {   // 网络中断 / 解码出错：重新加载，回到刚才的位置继续
+                    retry++; v.src = src;
+                    v.addEventListener('loadedmetadata', function f(){
+                        v.removeEventListener('loadedmetadata', f);
+                        try { if (lastT > 0) v.currentTime = lastT; } catch (e) {} var q = v.play(); if (q && q.catch) q.catch(function(){v.controls = true});
+                    });
+                    return;
+                }
+                showErr(src, c);
+            };
+            v.onloadedmetadata = function(){if (v.videoWidth === 0) showErr(src, 3)};
             v.onended = end; scr.querySelector('.xhang').onclick = end;
             v.src = src; var p = v.play(); if (p && p.catch) p.catch(function(){v.controls = true});
         }
@@ -6055,6 +6077,12 @@
         }
         window.xmasStartCall = function(){
             try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+            // 铃声用真正的音频文件（iPhone 上比网页合成声音可靠）；播不了才退回合成铃声
+            try {
+                ringEl = ringEl || new Audio('xmas-ring.mp3'); ringEl.loop = true; ringOK = true;
+                ringEl.onerror = function(){ringOK = false; if (ringing && !ringT) startTune()};
+                var rp = ringEl.play(); if (rp && rp.catch) rp.catch(function(){ringOK = false; if (ringing && !ringT) startTune()});
+            } catch (e) { ringOK = false; }
             xmasClose(); bgmPause(); ov.classList.add('show');
             scr.innerHTML = '<div class="xin"><div class="xst" style="margin-top:200px">📱 手机在响……</div></div>';
             setTimeout(function(){ringStage(); startRing()}, 900);
@@ -6651,7 +6679,7 @@
         function lab(k){return k.slice(0, 4) + ' · ' + parseInt(k.slice(5), 10) + '月'}
         function shortLab(k){return k.slice(2, 4) + '.' + parseInt(k.slice(5), 10)}
 
-        var mode = 'cover', seen = [], S = [], cur = 0, start = 0, timer = null, muted = true, vErr = false, stats = null, statsP = null, bgmWas = false;
+        var mode = 'cover', seen = [], S = [], cur = 0, start = 0, timer = null, muted = true, vErr = false, retry = 0, lastT = 0, recTok = 0, stats = null, statsP = null, bgmWas = false;
         var v = $('xs-v'), ph = $('xs-ph'), mid = $('xs-mid'), cap = $('xs-cap'), bars = [];
         try { seen = JSON.parse(lsGet('xs_seen') || '[]'); } catch (e) { seen = []; }
         function markSeen(k){if (k && seen.indexOf(k) < 0) { seen.push(k); lsSet('xs_seen', JSON.stringify(seen)); }}
@@ -6766,14 +6794,13 @@
         }
         function show(n){
             if (n < 0) n = 0; if (n >= S.length) { if (mode === 'cover' || mode === 'one') goMenu(); else closeStory(); return; }
-            cur = n; start = Date.now(); vErr = false; var s = S[n];
+            cur = n; start = Date.now(); vErr = false; loadingMsg(false); var s = S[n];
             bars.forEach(function(b, k){b.style.width = k < n ? '100%' : '0'});
             try { v.pause(); } catch (e) {}
             v.style.display = ph.style.display = 'none'; mid.innerHTML = ''; cap.innerHTML = ''; $('xs-mo').innerText = s.month || '';
             if (s.t === 'video') {
-                markSeen(s.key); v.style.display = 'block'; v.muted = muted; v.poster = s.poster || ''; v.src = s.src; v.loop = false;
-                var p = v.play();
-                if (p && p.catch) p.catch(function(){ v.muted = true; muted = true; snd(); var q = v.play(); if (q && q.catch) q.catch(function(){}); });
+                markSeen(s.key); retry = 0; lastT = 0; recTok++; v.style.display = 'block'; v.muted = muted; v.poster = s.poster || ''; v.src = s.src; v.loop = false;
+                playNow();
                 if (s.text) cap.innerText = s.text;
             }
             else if (s.t === 'cover') mid.innerHTML = '<div style="font-size:64px">🎞️</div><div class="xs-h" style="font-size:30px">' + esc(CFG.title) + '</div><div class="xs-p" style="color:#ffd700;font-weight:bold">' + esc(CFG.range) + '</div><div class="xs-p">' + esc(CFG.sub) + '</div><div class="xs-hint">轻点屏幕开始 ➜</div>';
@@ -6792,21 +6819,58 @@
                 $('xs-tofu').onclick = toFuture;
             }
         }
+        // ---------- 视频播放：进度条和切换完全跟着真实播放走 ----------
+        function loadingMsg(on){
+            var e = $('xs-load');
+            if (!e) { e = document.createElement('div'); e.id = 'xs-load'; e.style.cssText = 'position:absolute;top:50%;left:0;right:0;text-align:center;z-index:6;pointer-events:none;font-size:14px;text-shadow:0 1px 4px #000'; e.innerText = '⏳ 加载中…'; $('xs-st').appendChild(e); }
+            e.style.display = on ? 'block' : 'none';
+        }
+        function playNow(){
+            var p = v.play();
+            if (p && p.catch) p.catch(function(err){
+                if (err && err.name === 'AbortError') return;              // 切换视频时被打断，正常
+                if (!v.muted) { v.muted = true; muted = true; snd(); var q = v.play(); if (q && q.catch) q.catch(tapToPlay); }   // 带声音不让自动播，先静音播
+                else tapToPlay();
+            });
+        }
+        function tapToPlay(){
+            mid.innerHTML = '<button class="xs-ui xs-link gold" id="xs-play">▶ 点一下播放</button>';
+            $('xs-play').onclick = function(){mid.innerHTML = ''; playNow()};
+        }
+        v.ontimeupdate = function(){
+            var s = S[cur]; if (!s || s.t !== 'video') return; lastT = v.currentTime;
+            if (bars[cur] && v.duration && isFinite(v.duration)) bars[cur].style.width = Math.min(100, v.currentTime / v.duration * 100) + '%';
+        };
+        v.onended = function(){var s = S[cur]; if (s && s.t === 'video') show(cur + 1)};
+        v.onwaiting = function(){if (S[cur] && S[cur].t === 'video') loadingMsg(true)};
+        v.onplaying = v.oncanplay = function(){loadingMsg(false)};
         v.onerror = function(){
-            if (!S[cur] || S[cur].t !== 'video') return; vErr = true; v.style.display = 'none';
-            mid.innerHTML = '<div class="xs-err">⚠️ 视频没加载出来<br>请确认 <b>' + esc(S[cur].src) + '</b> 已上传，且是 H.264 的 MP4</div>';
+            var s = S[cur]; if (!s || s.t !== 'video' || !v.getAttribute('src')) return;
+            var c = v.error ? v.error.code : 0;
+            if ((c === 2 || c === 3) && retry < 3) {      // 网络中断 / 解码出错：重新加载，回到刚才的位置继续
+                retry++; var tok = recTok, at = lastT; loadingMsg(true); v.src = s.src;
+                v.addEventListener('loadedmetadata', function f(){
+                    v.removeEventListener('loadedmetadata', f); if (tok !== recTok) return;
+                    try { if (at > 0) v.currentTime = at; } catch (e) {} playNow();
+                });
+                return;
+            }
+            loadingMsg(false); v.style.display = 'none';
+            var why = {1: '播放被中止', 2: '网络中断，没能把视频加载完', 3: '这台手机解不了这段视频（解码失败）', 4: '找不到这个文件，或手机不支持它的格式'}[c] || '未知错误';
+            mid.innerHTML = '<div class="xs-err">⚠️ ' + why + '<br>错误代码 ' + c + ' · 文件 <b>' + esc(s.src) + '</b></div><div><button class="xs-ui xs-link gold" id="xs-retry">🔄 重试</button><button class="xs-ui xs-link" id="xs-skip">跳过 ➜</button></div>';
+            $('xs-retry').onclick = function(){show(cur)}; $('xs-skip').onclick = function(){show(cur + 1)};
         };
         v.onloadedmetadata = function(){
             if (S[cur] && S[cur].t === 'video' && v.videoWidth === 0) {
-                mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>多半是 H.265 编码，请把 <b>' + esc(S[cur].src) + '</b> 转成 H.264 的 MP4 再上传</div>';
+                mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>文件 <b>' + esc(S[cur].src) + '</b>，请按说明重新转成 H.264 再上传</div>';
             }
         };
         function tick(){
-            var s = S[cur], pct;
+            var s = S[cur]; if (!s) return;
             if (s.hold) { if (bars[cur]) bars[cur].style.width = '100%'; return; }
-            if (s.t === 'video' && !vErr) pct = v.ended ? 1 : (v.duration ? v.currentTime / v.duration : 0);
-            else pct = (Date.now() - start) / 6000;
-            bars[cur].style.width = Math.min(100, pct * 100) + '%';
+            if (s.t === 'video') return;                  // 视频不用计时器，完全看 timeupdate / ended
+            var pct = (Date.now() - start) / 6000;
+            if (bars[cur]) bars[cur].style.width = Math.min(100, pct * 100) + '%';
             if (pct >= 1) show(cur + 1);
         }
         function closeStory(){
