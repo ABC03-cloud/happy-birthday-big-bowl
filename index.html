@@ -5965,6 +5965,11 @@
         for (var i = 0; i < 70; i++) flakes.push({x:Math.random()*innerWidth, y:Math.random()*innerHeight, r:1+Math.random()*2.6, v:.6+Math.random()*1.4, p:Math.random()*100});
         addEventListener('resize', resize);
         window.xmasToggleSnow = function(){snowOn = !snowOn; lsSet('xmas_snow', snowOn ? '1' : '0'); applySnow()};
+        // 播放视频时临时关掉雪花动画（盖在上面也在白白耗电），结束后按原设置恢复
+        window.xmasFx = function(on){
+            if (on) applySnow();
+            else { if (raf) { cancelAnimationFrame(raf); raf = null; } cv.style.display = 'none'; $('xmas-bg').style.display = 'none'; }
+        };
 
         // ---------- 弹窗 / 页签 ----------
         window.xmasOpen = function(){$('xmas-modal').classList.add('show'); renderTree()};
@@ -6010,17 +6015,23 @@
 
         // ---------- 圣诞来电流程 ----------
         var scr = $('xscr'), ov = $('xcall');
+        function enterMedia(){if (window.xvFree) xvFree(); if (window.xmasFx) xmasFx(false)}
+        function leaveMedia(){if (window.xvRestore) xvRestore(); if (window.xmasFx) xmasFx(true)}
+        function releaseStageVideo(){   // 把上一个视频彻底放掉，别让它一直占着解码器
+            var o = scr.querySelector('video'); if (!o) return;
+            try { o.pause(); o.removeAttribute('src'); o.load(); } catch (e) {}
+        }
         function showErr(f, c){
             var why = {1: '播放被中止', 2: '网络中断', 3: '这台手机解不了这段视频', 4: '找不到文件或格式不支持'}[c] || '没加载出来';
             var d = document.createElement('div'); d.className = 'xerr';
             d.innerHTML = '⚠️ ' + why + (c ? '（错误代码 ' + c + '）' : '') + '<br>文件 <b>' + f + '</b> 请和网页放在同一文件夹，且是 H.264 的 MP4'; scr.appendChild(d);
         }
         function closeCall(){
-            stopRing(); ov.classList.remove('show'); scr.innerHTML = '';
+            stopRing(); releaseStageVideo(); ov.classList.remove('show'); scr.innerHTML = ''; leaveMedia();
             bgmResume();
         }
         function playStage(src, onDone){
-            scr.innerHTML = '<video class="xvid" playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-orientation="portrait" preload="auto"></video><button class="xhang" title="挂断">📵</button>';
+            releaseStageVideo(); scr.innerHTML = '<video class="xvid" playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-orientation="portrait" preload="auto"></video><button class="xhang" title="挂断">📵</button>';
             var v = scr.querySelector('video'), done = false, retry = 0, lastT = 0;
             function end(){if (done) return; done = true; try { v.pause(); } catch (e) {} onDone()}
             v.ontimeupdate = function(){lastT = v.currentTime};
@@ -6083,7 +6094,7 @@
                 ringEl.onerror = function(){ringOK = false; if (ringing && !ringT) startTune()};
                 var rp = ringEl.play(); if (rp && rp.catch) rp.catch(function(){ringOK = false; if (ringing && !ringT) startTune()});
             } catch (e) { ringOK = false; }
-            xmasClose(); bgmPause(); ov.classList.add('show');
+            xmasClose(); bgmPause(); enterMedia(); ov.classList.add('show');
             scr.innerHTML = '<div class="xin"><div class="xst" style="margin-top:200px">📱 手机在响……</div></div>';
             setTimeout(function(){ringStage(); startRing()}, 900);
         };
@@ -6102,7 +6113,7 @@
             return d;
         }
         function bless(){
-            xmasClose(); bgmPause(); ov.classList.add('show');
+            xmasClose(); bgmPause(); enterMedia(); ov.classList.add('show');
             playStage(CFG.blessVideo, closeCall);
         }
         function renderTree(){
@@ -6631,6 +6642,7 @@
         .xs-pt2 u{position:absolute;top:3px;right:4px;text-decoration:none;font-size:12px;color:#7CFC9A;font-weight:bold;text-shadow:0 0 3px #000}
         .xs-pc i{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:9px;background:rgba(0,0,0,.6);line-height:14px}
         .xs-pf{margin-top:10px;font-size:13px;line-height:1.7}
+        body.xs-lock,body.xs-lock *{animation-play-state:paused !important}
         .xs-pc{cursor:pointer}
         .xs-pc u{position:absolute;top:2px;right:3px;text-decoration:none;font-size:11px;color:#2ecc71;font-weight:bold;text-shadow:0 0 3px #000}
         #xs-poster.xs-clean u{display:none}
@@ -6679,7 +6691,7 @@
         function lab(k){return k.slice(0, 4) + ' · ' + parseInt(k.slice(5), 10) + '月'}
         function shortLab(k){return k.slice(2, 4) + '.' + parseInt(k.slice(5), 10)}
 
-        var mode = 'cover', seen = [], S = [], cur = 0, start = 0, timer = null, muted = true, vErr = false, retry = 0, lastT = 0, recTok = 0, stats = null, statsP = null, bgmWas = false;
+        var mode = 'cover', seen = [], S = [], cur = 0, start = 0, timer = null, muted = true, vErr = false, retry = 0, lastT = 0, recTok = 0, wd = null, wdLast = -1, wdStill = 0, stats = null, statsP = null, bgmWas = false;
         var v = $('xs-v'), ph = $('xs-ph'), mid = $('xs-mid'), cap = $('xs-cap'), bars = [];
         try { seen = JSON.parse(lsGet('xs_seen') || '[]'); } catch (e) { seen = []; }
         function markSeen(k){if (k && seen.indexOf(k) < 0) { seen.push(k); lsSet('xs_seen', JSON.stringify(seen)); }}
@@ -6865,6 +6877,50 @@
                 mid.innerHTML = '<div class="xs-err">⚠️ 这台设备解不了这个视频的画面（只有声音）<br>文件 <b>' + esc(S[cur].src) + '</b>，请按说明重新转成 H.264 再上传</div>';
             }
         };
+        // ---------- 画面卡住自动恢复（声音在走、画面却不动）----------
+        function frameCount(){
+            try { if (v.getVideoPlaybackQuality) return v.getVideoPlaybackQuality().totalVideoFrames; } catch (e) {}
+            return typeof v.webkitDecodedFrameCount === 'number' ? v.webkitDecodedFrameCount : -1;
+        }
+        function watchdog(){
+            var s = S[cur];
+            if (!s || s.t !== 'video' || v.paused || v.ended || v.seeking || v.readyState < 3) { wdStill = 0; wdLast = -1; return; }
+            var n = frameCount(); if (n < 0) return;
+            if (wdLast >= 0 && n === wdLast && v.currentTime > 0.5) { if (++wdStill >= 2) { wdStill = 0; wdLast = -1; stallRecover(); return; } } else wdStill = 0;
+            wdLast = n;
+        }
+        function stallRecover(){
+            var s = S[cur]; if (!s) return;
+            if (retry < 3) {      // 重新加载，回到当前位置继续（相当于让手机重新分配一次解码器）
+                retry++; var tok = recTok, at = v.currentTime; loadingMsg(true); v.src = s.src;
+                v.addEventListener('loadedmetadata', function f(){
+                    v.removeEventListener('loadedmetadata', f); if (tok !== recTok) return;
+                    try { if (at > 0) v.currentTime = at; } catch (e) {} playNow();
+                });
+                return;
+            }
+            loadingMsg(false); try { v.pause(); } catch (e) {}
+            mid.innerHTML = '<div class="xs-err">⚠️ 画面卡住了（只有声音）<br>文件 <b>' + esc(s.src) + '</b></div><div><button class="xs-ui xs-link gold" id="xs-retry">🔄 重试</button><button class="xs-ui xs-link" id="xs-skip">跳过 ➜</button></div>';
+            $('xs-retry').onclick = function(){show(cur)}; $('xs-skip').onclick = function(){show(cur + 1)};
+        }
+        // 平时一直挂在页面里的炸弹视频/福字视频会占着手机的视频解码器；播放回忆时先放掉，结束后再恢复
+        function freeVideos(){
+            ['bomb-video', 'fu-video'].forEach(function(id){
+                var x = $(id); if (!x || x.getAttribute('data-freed') === '1') return;
+                var ss = x.querySelectorAll('source'); if (!ss.length) return;
+                x.setAttribute('data-srcs', Array.prototype.map.call(ss, function(s){return s.getAttribute('src')}).join('|'));
+                try { x.pause(); } catch (e) {}
+                Array.prototype.slice.call(ss).forEach(function(s){x.removeChild(s)}); x.setAttribute('data-freed', '1'); try { x.load(); } catch (e) {}
+            });
+        }
+        function restoreVideos(){
+            ['bomb-video', 'fu-video'].forEach(function(id){
+                var x = $(id); if (!x || x.getAttribute('data-freed') !== '1') return;
+                x.getAttribute('data-srcs').split('|').forEach(function(u){var s = document.createElement('source'); s.src = u; s.type = 'video/mp4'; x.appendChild(s)});
+                x.setAttribute('data-freed', ''); try { x.load(); } catch (e) {}
+            });
+        }
+        window.xvFree = freeVideos; window.xvRestore = restoreVideos;
         function tick(){
             var s = S[cur]; if (!s) return;
             if (s.hold) { if (bars[cur]) bars[cur].style.width = '100%'; return; }
@@ -6875,13 +6931,13 @@
         }
         function closeStory(){
             clearInterval(timer); try { v.pause(); } catch (e) {} v.removeAttribute('src'); try { v.load(); } catch (e) {}
-            $('xs').classList.remove('show'); bgm(false);
+            $('xs').classList.remove('show'); clearInterval(wd); document.body.classList.remove('xs-lock'); if (window.xmasFx) xmasFx(true); restoreVideos(); bgm(false);
         }
         window.xsOpen = function(){
             if (window.xmasClose) window.xmasClose();
-            bgm(true); stats = null; loadStats(); setS([{t: 'cover'}], 'cover');
+            bgm(true); freeVideos(); if (window.xmasFx) xmasFx(false); document.body.classList.add('xs-lock'); stats = null; loadStats(); setS([{t: 'cover'}], 'cover');
             snd(); $('xs').classList.add('show'); show(0);
-            clearInterval(timer); timer = setInterval(tick, 100);
+            clearInterval(timer); timer = setInterval(tick, 100); clearInterval(wd); wdLast = -1; wdStill = 0; wd = setInterval(watchdog, 1000);
         };
         $('xs-menu').onclick = goMenu;
         $('xs-x').onclick = closeStory;
