@@ -6638,6 +6638,11 @@
         .xs-err{font-size:13px;line-height:1.7;background:rgba(0,0,0,.6);padding:12px;border-radius:12px}
         #xs-poster{width:330px;max-width:90vw;box-sizing:border-box;padding:14px 12px;border-radius:16px;background:linear-gradient(160deg,#0b3d2e,#14532d 40%,#7f1d1d);border:3px solid #ffd700;color:#fff}
         .xs-pt{font-size:17px;font-weight:bold;color:#ffd700;margin-bottom:10px}
+        #xs{--g1:#ffe3f0;--g2:#ffa6cf;--g3:#ff7eb6;--ttl-solid:#ffb3d6;--ttl-glow:rgba(255,90,150,.75)}
+        .xs-ttl{font-family:var(--ttl-font,'ZCOOL KuaiLe',serif);font-weight:normal;font-size:34px;line-height:1.5;letter-spacing:1px;margin:10px 0 6px;padding:0 6px;background:linear-gradient(180deg,var(--g1),var(--g2) 55%,var(--g3));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) drop-shadow(0 0 10px var(--ttl-glow))}
+        @supports not ((-webkit-background-clip:text) or (background-clip:text)){.xs-ttl{color:var(--ttl-solid);-webkit-text-fill-color:currentColor}}
+        .xs-ttl2{font-family:var(--ttl-font,'ZCOOL KuaiLe',serif);font-weight:normal;font-size:20px;line-height:1.5;letter-spacing:1px;color:var(--ttl-solid);text-shadow:0 2px 0 rgba(60,0,25,.55),0 0 12px var(--ttl-glow)}
+        .xs-pr{font-size:13px;font-weight:normal;color:#ffd700;margin-top:2px;letter-spacing:1px}
         .xs-pg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
         .xs-pc{position:relative;height:100px;border-radius:6px;overflow:hidden;background:linear-gradient(160deg,#a4161a,#5c0a0e)}
         .xs-ph2{position:absolute;top:0;right:0;bottom:0;left:0;background-size:cover;background-position:center}
@@ -6673,6 +6678,8 @@
         var CFG = {
             unlock: '',                       // 想到某天才解锁就填日期，例如 '2026-12-31'；留空 = 随时可看
             title: '嘿嘿，这些都是被定格的瞬间，别让美好被时光偷走📸',
+            titleFont: 'Ma Shan Zheng',       // 标题字体。可换：Long Cang（龙藏体·随性手写）/ Zhi Mang Xing（志莽行书）/ Liu Jian Mao Cao（柳建毛草）/ ZCOOL XiaoWei（站酷小薇·优雅）
+            titleColor: 'pink',               // 标题颜色。可换：pink 粉色 / mint 薄荷绿 / sky 天蓝 / white 暖白 / gold 金色
             range: '2025.8 – 2026.10',
             sub: '一个月一段回忆',
             posterLine: '打开记忆的钥匙🗝️',
@@ -6698,6 +6705,24 @@
         function lab(k){return k.slice(0, 4) + ' · ' + parseInt(k.slice(5), 10) + '月'}
         function shortLab(k){return k.slice(2, 4) + '.' + parseInt(k.slice(5), 10)}
 
+        var TITLE_COLORS = {      // [渐变上, 渐变中, 渐变下, 纯色, 发光色]
+            pink: ['#ffe3f0', '#ffa6cf', '#ff7eb6', '#ffb3d6', 'rgba(255,90,150,.75)'],
+            mint: ['#e6fff6', '#8ff0c9', '#3fd6a5', '#9ff3d2', 'rgba(60,220,170,.7)'],
+            sky:  ['#eaf6ff', '#9fd4ff', '#5fb0ff', '#a8d8ff', 'rgba(80,160,255,.7)'],
+            white: ['#ffffff', '#fff3df', '#ffe2b8', '#fff4e0', 'rgba(255,230,180,.7)'],
+            gold: ['#fff2a8', '#ffd700', '#ffb300', '#ffd700', 'rgba(255,200,0,.6)']
+        };
+        (function(){
+            var c = TITLE_COLORS[CFG.titleColor] || TITLE_COLORS.pink, st = $('xs').style;
+            st.setProperty('--g1', c[0]); st.setProperty('--g2', c[1]); st.setProperty('--g3', c[2]); st.setProperty('--ttl-solid', c[3]); st.setProperty('--ttl-glow', c[4]);
+            var f = CFG.titleFont; if (!f) return;
+            st.setProperty('--ttl-font', "'" + f + "','Kaiti SC','STKaiti','KaiTi','ZCOOL KuaiLe',serif");
+            // 只向字体服务请求标题里用到的字，下载很小（用和网站相同的国内可访问镜像）
+            var dup = {}, chars = (CFG.title + CFG.range).split('').filter(function(ch){var n = ch.charCodeAt(0); if (n >= 0xD800 && n <= 0xDFFF) return false; if (dup[ch]) return false; dup[ch] = 1; return true}).join('');
+            var l = document.createElement('link'); l.rel = 'stylesheet';
+            l.href = 'https://fonts.loli.net/css2?family=' + encodeURIComponent(f).replace(/%20/g, '+') + '&display=swap&text=' + encodeURIComponent(chars);
+            document.head.appendChild(l);
+        })();
         var mode = 'cover', seen = [], S = [], cur = 0, start = 0, timer = null, muted = true, vErr = false, retry = 0, lastT = 0, recTok = 0, wd = null, wdLast = -1, wdStill = 0, stats = null, statsP = null, bgmWas = false;
         var v = $('xs-v'), ph = $('xs-ph'), mid = $('xs-mid'), cap = $('xs-cap'), bars = [];
         try { seen = JSON.parse(lsGet('xs_seen') || '[]'); } catch (e) { seen = []; }
@@ -6778,7 +6803,7 @@
                 bg += '<div class="xs-pc"><div class="xs-ph2" style="background-image:url(' + esc(m[0] + '.jpg') + ')"></div></div>';
                 lay += '<div class="xs-pt2" data-k="' + m[0] + '"><i>' + shortLab(m[0]) + '</i>' + (seen.indexOf(m[0]) > -1 ? '<u>✓</u>' : '') + '</div>';
             });
-            mid.innerHTML = '<div id="xs-poster" class="xs-ui"><div class="xs-pt">' + esc(CFG.title) + ' · ' + esc(CFG.range) + '</div>' +
+            mid.innerHTML = '<div id="xs-poster" class="xs-ui"><div class="xs-pt"><div class="xs-ttl2">' + esc(CFG.title) + '</div><div class="xs-pr">' + esc(CFG.range) + '</div></div>' +
                 '<div class="xs-fw"><div class="xs-pg">' + bg + '</div><canvas id="xs-fuo"></canvas><div class="xs-pg xs-lay">' + lay + '</div></div>' +
                 '<div class="xs-pf">' + esc(CFG.posterLine) + '</div></div>' +
                 '<div class="xs-row"><button class="xs-ui xs-link gold" id="xs-pseq">▶ 从头连续看</button><button class="xs-ui xs-link" id="xs-psave">📸 保存海报</button></div>' +
@@ -6822,7 +6847,7 @@
                 playNow();
                 if (s.text) cap.innerText = s.text;
             }
-            else if (s.t === 'cover') mid.innerHTML = '<div style="font-size:64px">🎞️</div><div class="xs-h" style="font-size:30px">' + esc(CFG.title) + '</div><div class="xs-p" style="color:#ffd700;font-weight:bold">' + esc(CFG.range) + '</div><div class="xs-p">' + esc(CFG.sub) + '</div><div class="xs-hint">轻点屏幕开始 ➜</div>';
+            else if (s.t === 'cover') mid.innerHTML = '<div style="font-size:64px">🎞️</div><div class="xs-ttl">' + esc(CFG.title) + '</div><div class="xs-p" style="color:#ffd700;font-weight:bold">' + esc(CFG.range) + '</div><div class="xs-p">' + esc(CFG.sub) + '</div><div class="xs-hint">轻点屏幕开始 ➜</div>';
             else if (s.t === 'fw') {
                 mid.innerHTML = '<div style="font-size:64px">🎆</div><div class="xs-h">' + esc(s.text) + '</div>';
                 if (window.xwOpen) xwOpen({text: s.text, autoClose: 7500, onClose: function(){if (cur === n && mode === 'seq' && $('xs').classList.contains('show')) show(n + 1)}});
