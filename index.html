@@ -7032,7 +7032,8 @@
         // ============ 👇 在这里改名字、时间段、电量线 ============
         var CFG = {
             name: '富贵碗',     // 罚单和电量提示里用的名字
-            from: 7.5, to: 8.5, // 睡觉时段：7:30 – 8:30（用手机本地时间；7.5 就是 7:30，8.5 就是 8:30）
+            from: 7, to: 12,    // 睡觉提醒时段：早上 7:00 – 中午 12:00（用手机本地时间；写 7.5 就是 7:30）
+            noteEvery: 30,      // 宣誓之后，每隔多少分钟弹一张劝睡小字条
             pledge: 3,          // 要点几下才能放行
             batLow: 25          // 电量低于多少 % 提醒
         };
@@ -7080,10 +7081,19 @@
                 if (n >= need) return; n++; label();
                 if (n < need) { $('nt-j').innerText = JUDGE[Math.min(n, JUDGE.length - 1)] || ''; return; }
                 btn.disabled = true; btn.style.opacity = .6; $('nt-j').innerText = '法官：…好吧，那就信你这一次 🌙'; $('nt-stamp').className = 'nt-stamp on';
-                lsSet('night_pass', dateKey(new Date()));
+                lsSet('night_pass', dateKey(new Date())); lsSet('night_note_ts', String(Date.now()));
                 try { confetti({particleCount: 40, spread: 60, origin: {y: .6}}); } catch (e) {}
                 setTimeout(function(){o.className = 'out'; setTimeout(function(){if (o.parentNode) o.parentNode.removeChild(o); ticketUp = false}, 500)}, 1500);
             };
+        }
+        // ---------- 劝睡小字条：宣誓之后，只要她还在网站上，每隔一阵子飘出一张 ----------
+        var NOTES = ['🗒️ 小字条：夜班辛苦啦，先睡一觉，游戏不会跑的 💤', '🗒️ 小字条：太阳都出来了，你的被窝在想你 🛏️', '🗒️ 小字条：睡够了才有力气上班，去睡吧 🌙',
+            '🗒️ 小字条：再玩下去，黑眼圈要来敲门了 🐼', '🗒️ 小字条：醒来再玩，碗还热着 🥣', '🗒️ 小字条：眼睛闭上，手机放下，晚安（虽然是早上）😴'];
+        var lastNote = -1;
+        function noteDue(){return nightOn && !ticketUp && !$('intro-overlay') && Date.now() - (+lsGet('night_note_ts') || 0) >= CFG.noteEvery * 60000}
+        function sayNote(){
+            lsSet('night_note_ts', String(Date.now())); var i; do { i = Math.floor(Math.random() * NOTES.length); } while (i === lastNote && NOTES.length > 1);
+            lastNote = i; if (window.cxSay) window.cxSay(NOTES[i], 9000);
         }
         // ---------- 跟随系统深色模式：手机切到深色，网站也换成夜空背景（只换背景，不戴睡帽、不罚单）----------
         var darkOn = false, mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -7098,7 +7108,8 @@
             if (on && (q.get('night') === '1' || lsGet('night_pass') !== dateKey(new Date()))) whenIntroDone(showTicket);
         }
         applyNight(isNight()); readDark();
-        setInterval(function(){applyNight(isNight())}, 30000);   // 页面开着时跨过 2:00 / 8:00 也会自动切换
+        if (q.get('note') === '1') whenIntroDone(function(){setTimeout(sayNote, 800)});   // 测试：?note=1 马上弹一张小字条
+        setInterval(function(){applyNight(isNight()); if (noteDue()) sayNote()}, 30000);   // 页面开着时跨过 2:00 / 8:00 也会自动切换
 
         // ---------- 电量提醒（只有安卓 Chrome / 微信安卓支持；iPhone 的浏览器和微信读不到电量）----------
         function batMsg(pct, charging){
@@ -7158,7 +7169,7 @@
     (function () {
         // ============ 👇 在这里改名字、饭点时间（小时，可以带小数，5.5 = 5:30；晚餐可以跨过午夜）============
         var NAME = '富贵碗';
-        var WIN = {bk: [5.5, 7.5], lunch: [16, 17], dinner: [21, 4]};   // 早餐 5:30–7:30；午餐 16:00–17:00；晚餐 21:00–次日 4:00（她上夜班）
+        var WIN = {bk: [5, 7], lunch: [15, 17], dinner: [20, 4]};   // 早餐 5:00–7:00；午餐 15:00–17:00；晚餐 20:00–次日 4:00（她上夜班）
         // ===========================================================================================
         function $(id){return document.getElementById(id)}
         function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
