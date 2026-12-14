@@ -7070,7 +7070,7 @@
                 '<div class="nt-row">违规时间：<b>' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b></div>' +
                 '<div class="nt-row">违规事项：<b>下夜班还不睡觉，偷偷玩手机</b></div>' +
                 '<div class="nt-row">处罚：<b>立刻去睡觉</b>（可争取缓刑）</div>' +
-                '<div class="nt-note">🗒️ 小字条：夜班辛苦啦，先睡一觉，醒来再玩。游戏不会跑的 💤</div>' +
+                '<div class="nt-note">🗒️ 小字条：夜班辛苦啦，别熬夜了，对手机不好🥹💤</div>' +
                 '<div class="nt-j" id="nt-j">请点下面的按钮 ' + need + ' 次，郑重宣誓：</div>' +
                 '<button id="nt-btn"></button><div class="nt-hint">（点满 ' + need + ' 次，才放你进去玩）</div><div class="nt-stamp" id="nt-stamp">已宣誓</div></div>';
             document.body.appendChild(o);
@@ -7087,8 +7087,8 @@
             };
         }
         // ---------- 劝睡小字条：宣誓之后，只要她还在网站上，每隔一阵子飘出一张 ----------
-        var NOTES = ['🗒️ 小字条：夜班辛苦啦，先睡一觉，游戏不会跑的 💤', '🗒️ 小字条：太阳都出来了，你的被窝在想你 🛏️', '🗒️ 小字条：睡够了才有力气上班，去睡吧 🌙',
-            '🗒️ 小字条：再玩下去，黑眼圈要来敲门了 🐼', '🗒️ 小字条：醒来再玩，碗还热着 🥣', '🗒️ 小字条：眼睛闭上，手机放下，晚安（虽然是早上）😴'];
+        var NOTES = ['🗒️ 小字条：夜班辛苦啦，别熬夜了，对手机不好🥹💤', '🗒️ 小字条：太阳都出来了，你的被窝在想你 🛏️', '🗒️ 小字条：周公想你了，你怎么还不来🌙',
+            '🗒️ 小字条：再玩下去，黑眼圈要来敲门了 🐼', '🗒️ 小字条：天亮了，周公想找你下棋了', '🗒️ 小字条：再不睡就不是富贵碗了，是富贵熊猫🐼了😴'];
         var lastNote = -1;
         function noteDue(){return nightOn && !ticketUp && !$('intro-overlay') && Date.now() - (+lsGet('night_note_ts') || 0) >= CFG.noteEvery * 60000}
         function sayNote(){
