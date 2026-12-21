@@ -6695,7 +6695,7 @@
             titleColor: 'pink',               // 标题颜色。可换：pink 粉色 / mint 薄荷绿 / sky 天蓝 / white 暖白 / gold 金色
             bgPhotos: ['tfboys1.jpg', 'tfboys2.jpg', 'tfboys3.jpg', 'tfboys4.jpg'],   // 回忆目录的背景照片（和网页放同一文件夹；想换格式/文件名就改这里；不想要就写成 []）
             bgEvery: 4,                       // 每隔几秒换下一张
-            tileAlpha: 0.4,                   // 15 个红色格子的不透明度：越小，背景照片越清楚（0.2 很透，1 就是不透明）
+            tileAlpha: 0.2,                   // 15 个红色格子的不透明度：越小，背景照片越清楚（0.2 很透，1 就是不透明）
             range: '2025.8 – 2026.10',
             sub: '一个月一段回忆',
             posterLine: '打开记忆的钥匙🗝️',
@@ -6833,7 +6833,7 @@
             }, (CFG.bgEvery || 4) * 1000);
         }
         function paintMenu(){
-            var bg = '', lay = '', usePh = !!(CFG.bgPhotos && CFG.bgPhotos.length), ta = CFG.tileAlpha != null ? CFG.tileAlpha : 0.4;
+            var bg = '', lay = '', usePh = !!(CFG.bgPhotos && CFG.bgPhotos.length), ta = CFG.tileAlpha != null ? CFG.tileAlpha : 0.2;
             var fwStyle = usePh ? ' style="--t1:rgba(164,22,26,' + ta + ');--t2:rgba(92,10,14,' + ta + ')"' : '';
             CFG.months.forEach(function(m){
                 bg += '<div class="xs-pc"><div class="xs-ph2" style="background-image:url(' + esc(m[0] + '.jpg') + ')"></div></div>';
